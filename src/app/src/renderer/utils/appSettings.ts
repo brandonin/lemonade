@@ -28,13 +28,28 @@ export interface LayoutSettings {
   logsHeight: number;
 }
 
+export interface ClonedVoice {
+  id: string;
+  name: string;
+  referenceAudio: string; // base64
+  referenceText: string;
+}
+
 export interface TTSSettings {
   model: StringSetting;
   userVoice: StringSetting;
   assistantVoice: StringSetting;
   enableTTS: BooleanSetting;
   enableUserTTS: BooleanSetting;
+  clonedVoices: ClonedVoice[];
+  emotionTag: StringSetting;
 }
+
+/** Keys for TTS settings that hold a StringSetting or BooleanSetting (excludes clonedVoices). */
+export type TTSSettingKey = 'model' | 'userVoice' | 'assistantVoice' | 'enableTTS' | 'enableUserTTS' | 'emotionTag';
+
+/** Keys for TTS settings that can be reset to defaults. */
+export type TTSResetKey = TTSSettingKey | 'clonedVoices';
 
 export interface AppSettings {
   temperature: NumericSetting;
@@ -91,7 +106,9 @@ export const DEFAULT_TTS_SETTINGS: TTSSettings = {
   userVoice: { value: 'fable', useDefault: true },
   assistantVoice: { value: 'alloy', useDefault: true },
   enableTTS: { value: false, useDefault: true },
-  enableUserTTS: { value: false, useDefault: true }
+  enableUserTTS: { value: false, useDefault: true },
+  clonedVoices: [],
+  emotionTag: { value: '', useDefault: true }
 };
 
 export const createDefaultSettings = (): AppSettings => ({
@@ -265,6 +282,12 @@ export const mergeWithDefaultSettings = (incoming?: Partial<AppSettings>): AppSe
     const ttsKeys = Object.keys(rawTTS) as (keyof TTSSettings)[];
 
     ttsKeys.forEach((key) => {
+      if (key === 'clonedVoices') {
+        if (Array.isArray(rawTTS[key])) {
+          defaults.tts.clonedVoices = [...rawTTS[key]];
+        }
+        return;
+      }
       if (rawTTS[key] && typeof rawTTS[key] === 'object') {
         const useDefault = (typeof rawTTS[key].useDefault === 'boolean') ? rawTTS[key].useDefault : defaults.tts[key].useDefault;
         const value = useDefault ? defaults.tts[key].value : (typeof rawTTS[key].value === 'string' || typeof rawTTS[key].value === 'boolean') ? rawTTS[key].value : defaults.tts[key].value;

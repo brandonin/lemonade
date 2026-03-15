@@ -460,6 +460,19 @@ std::string ModelManager::resolve_model_path(const ModelInfo& info, const std::s
         return model_cache_path;  // Return directory even if index not found
     }
 
+    // For fish-speech models, look for config.json directory
+    if (info.recipe == "fish-speech") {
+        if (fs::exists(model_cache_path_fs)) {
+            for (const auto& entry : fs::recursive_directory_iterator(model_cache_path_fs)) {
+                if (entry.is_regular_file() && entry.path().filename() == "config.json") {
+                    return path_to_utf8(entry.path().parent_path());
+                }
+            }
+        }
+
+        return model_cache_path;  // Return directory even if config.json not found
+    }
+
     // For whispercpp, find the .bin model file
     if (info.recipe == "whispercpp" && variant.empty()) {
         // No variant specified - use fallback logic to find any .bin file

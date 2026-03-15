@@ -10,6 +10,7 @@ const RECIPE_ORDER = new Map([
   'whispercpp',
   'sd-cpp',
   'kokoro',
+  'fish-speech',
   'flm',
   'ryzenai-llm',
 ].map((recipe, index) => [recipe, index]));

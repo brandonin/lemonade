@@ -8,10 +8,16 @@ import {
   createDefaultSettings,
   mergeWithDefaultSettings,
   DEFAULT_TTS_SETTINGS,
+  ClonedVoice,
+  TTSSettingKey,
+  StringSetting,
+  BooleanSetting,
 } from './utils/appSettings';
+import type { TTSSettings as TTSSettingsShape } from './utils/appSettings';
 import ConnectionSettings from './tabs/ConnectionSettings';
 import TTSSettings from './tabs/TTSSettings';
 import LLMChatSettings from './tabs/LLMChatSettings';
+import { useModels } from './hooks/useModels';
 
 interface SettingsPanelProps {
   isVisible: boolean;
@@ -46,6 +52,7 @@ const numericSettingsConfig: Array<{
 ];
 
 const SettingsPanel: React.FC<SettingsPanelProps> = ({ isVisible, searchQuery = '' }) => {
+  const { modelsData } = useModels();
   const [settings, setSettings] = useState<AppSettings>(createDefaultSettings());
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -111,16 +118,23 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ isVisible, searchQuery = 
     }));
   };
 
-  const handleTTSSettingChange = (key: string, value: string | boolean) => {
-    if (value !== '') {
-      setSettings((prev) => ({
-        ...prev,
-        tts: {
-          ...prev.tts,
-          [key]: { value, useDefault: false }
+  const handleTTSSettingChange = (key: TTSSettingKey | 'clonedVoices', value: string | boolean | ClonedVoice[]) => {
+    setSettings((prev) => {
+      const updatedTTS: TTSSettingsShape = { ...prev.tts };
+      if (key === 'clonedVoices') {
+        updatedTTS.clonedVoices = value as ClonedVoice[];
+      } else {
+        if (typeof value === 'boolean') {
+          (updatedTTS[key] as BooleanSetting) = { value, useDefault: false };
+        } else if (typeof value === 'string') {
+          (updatedTTS[key] as StringSetting) = { value, useDefault: false };
         }
-      }));
-    }
+      }
+      return {
+        ...prev,
+        tts: updatedTTS
+      };
+    });
   };
 
   const handleTextInputChange = (key: string, value: string) => {
@@ -133,7 +147,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ isVisible, searchQuery = 
     }));
   };
 
-  const handleResetField = (key: NumericSettingKey | 'enableThinking' | 'collapseThinkingByDefault' | 'baseURL' | 'apiKey' | 'model' | 'userVoice' | 'assistantVoice') => {
+  const handleResetField = (key: NumericSettingKey | 'enableThinking' | 'collapseThinkingByDefault' | 'baseURL' | 'apiKey' | TTSSettingKey) => {
     setSettings((prev) => {
       if (key === 'enableThinking') {
         return {
@@ -155,32 +169,15 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ isVisible, searchQuery = 
         };
       }
 
-      if (key === 'model') {
+      // TTS setting keys that map to DEFAULT_TTS_SETTINGS
+      const ttsKeys: TTSSettingKey[] = ['model', 'userVoice', 'assistantVoice', 'enableTTS', 'enableUserTTS', 'emotionTag'];
+      if (ttsKeys.includes(key as TTSSettingKey)) {
+        const ttsKey = key as TTSSettingKey;
         return {
           ...prev,
           tts: {
             ...prev.tts,
-            model: DEFAULT_TTS_SETTINGS.model
-          },
-        };
-      }
-
-      if (key === 'userVoice') {
-        return {
-          ...prev,
-          tts: {
-            ...prev.tts,
-            userVoice: DEFAULT_TTS_SETTINGS.userVoice
-          },
-        };
-      }
-
-      if (key === 'assistantVoice') {
-        return {
-          ...prev,
-          tts: {
-            ...prev.tts,
-            assistantVoice: DEFAULT_TTS_SETTINGS.assistantVoice
+            [ttsKey]: { ...DEFAULT_TTS_SETTINGS[ttsKey] }
           },
         };
       }
@@ -188,7 +185,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ isVisible, searchQuery = 
       return {
         ...prev,
         [key]: {
-          value: BASE_SETTING_VALUES[key],
+          value: BASE_SETTING_VALUES[key as keyof typeof BASE_SETTING_VALUES],
           useDefault: true,
         },
       };
@@ -289,6 +286,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ isVisible, searchQuery = 
       case 'tts_settings':
         return <TTSSettings
           settings={settings}
+          modelsData={modelsData}
           onValueChangeFunc={handleTTSSettingChange}
           onResetFunc={handleResetField}
         />;
