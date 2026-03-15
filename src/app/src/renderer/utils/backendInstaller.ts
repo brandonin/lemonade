@@ -10,8 +10,13 @@ function extractServerErrorMessage(errorText: string, fallback: string): string 
 
   try {
     const parsed = JSON.parse(errorText);
-    if (typeof parsed?.error === 'string' && parsed.error.trim()) {
-      return parsed.error;
+    const rawError = parsed?.error;
+    if (typeof rawError === 'string' && rawError.trim()) {
+      return rawError;
+    }
+    if (typeof rawError === 'object' && rawError !== null) {
+      const msg = rawError.message;
+      if (typeof msg === 'string' && msg.trim()) return msg;
     }
   } catch {
     // Not JSON; return raw text below.
@@ -151,7 +156,10 @@ export async function installBackend(
                 }
                 downloadCompleted = true;
               } else if (currentEventType === 'error') {
-                const errorMsg = data.error || 'Unknown error';
+                const rawErr = data.error;
+                const errorMsg = typeof rawErr === 'string'
+                  ? rawErr
+                  : rawErr?.message ?? 'Unknown error';
                 if (downloadId) {
                   downloadTracker.failDownload(downloadId, errorMsg);
                 }
@@ -409,7 +417,10 @@ export async function pullModel(
               }
               downloadCompleted = true;
             } else if (currentEventType === 'error') {
-              const errorMsg = data.error || 'Unknown error';
+              const rawErr = data.error;
+              const errorMsg = typeof rawErr === 'string'
+                ? rawErr
+                : rawErr?.message ?? 'Unknown error';
               if (downloadId) {
                 downloadTracker.failDownload(downloadId, errorMsg);
               }
@@ -626,7 +637,10 @@ async function ensureModelReadyInternal(
 
       if (!loadResponse.ok) {
         const errorData = await loadResponse.json().catch(() => ({}));
-        const errorMsg = errorData.error || `Failed to load model: ${loadResponse.statusText}`;
+        const rawError = errorData.error;
+        const errorMsg = typeof rawError === 'string'
+          ? rawError
+          : rawError?.message ?? `Failed to load model: ${loadResponse.statusText}`;
 
         throw new Error(errorMsg);
       }

@@ -1,18 +1,18 @@
-import React, { useState, useRef } from 'react';
-import { useModels } from '../../hooks/useModels';
-import { Modality } from '../../hooks/useInferenceState';
-import { ModelsData } from '../../utils/modelData';
-import { AppSettings } from '../../utils/appSettings';
-import { useTTS } from '../../hooks/useTTS';
-import { MessageContent } from '../../utils/chatTypes';
-import { voiceOptions } from '../../tabs/TTSSettings';
-import { PLAYING } from '../../AudioButton';
-import AudioButton from '../../AudioButton';
-import MarkdownMessage from '../../MarkdownMessage';
-import { SendIcon, StopIcon } from '../Icons';
-import ModelSelector from '../ModelSelector';
-import EmptyState from '../EmptyState';
-import TypingIndicator from '../TypingIndicator';
+import React, { useState, useRef, useMemo } from "react";
+import { useModels } from "../../hooks/useModels";
+import { Modality } from "../../hooks/useInferenceState";
+import { ModelsData } from "../../utils/modelData";
+import { AppSettings } from "../../utils/appSettings";
+import { useTTS } from "../../hooks/useTTS";
+import { MessageContent } from "../../utils/chatTypes";
+import { voiceOptions } from "../../tabs/TTSSettings";
+import { PLAYING } from "../../AudioButton";
+import AudioButton from "../../AudioButton";
+import MarkdownMessage from "../../MarkdownMessage";
+import { SendIcon, StopIcon } from "../Icons";
+import ModelSelector from "../ModelSelector";
+import EmptyState from "../EmptyState";
+import TypingIndicator from "../TypingIndicator";
 
 interface TTSPanelProps {
   isBusy: boolean;
@@ -30,12 +30,25 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
   runPreFlight, reset, showError, appSettings,
 }) => {
   const { selectedModel, modelsData } = useModels();
-  const tts = useTTS(appSettings, modelsData);
 
-  const [inputValue, setInputValue] = useState('');
+  /**
+   * Resolve which TTS model to use for ALL operations in this panel.
+   * If the model dropdown has a speech/tts model selected, use that;
+   * otherwise fall back to the persistent settings value.
+   */
+  const activeTTSModel = useMemo(() => {
+    const info = selectedModel ? modelsData[selectedModel] : undefined;
+    const labels = info?.labels ?? [];
+    const isTTSModel = labels.includes("speech") || labels.includes("tts");
+    return isTTSModel ? selectedModel : (appSettings?.tts.model.value ?? "");
+  }, [selectedModel, modelsData, appSettings?.tts.model.value]);
+
+  const tts = useTTS(appSettings, modelsData, activeTTSModel);
+
+  const [inputValue, setInputValue] = useState("");
   const [ttsMessageHistory, setTTSMessageHistory] = useState<MessageContent[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [editingValue, setEditingValue] = useState('');
+  const [editingValue, setEditingValue] = useState("");
 
   const inputTextareaRef = useRef<HTMLTextAreaElement>(null);
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -43,11 +56,11 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   const adjustTextareaHeight = (textarea: HTMLTextAreaElement) => {
-    textarea.style.height = 'auto';
+    textarea.style.height = "auto";
     const maxHeight = 200;
     const newHeight = Math.min(textarea.scrollHeight, maxHeight);
-    textarea.style.height = newHeight + 'px';
-    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden';
+    textarea.style.height = `${newHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden";
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -56,13 +69,10 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
   };
 
   const handleMessageToSpeech = async () => {
-    if (!inputValue.trim() || isBusy) return;
+    if (!inputValue.trim() || isBusy || !activeTTSModel) return;
 
-    const textToSpeechModel = appSettings?.tts.model.value;
-    if (!textToSpeechModel) return;
-
-    const ready = await runPreFlight('speech', {
-      modelName: textToSpeechModel,
+    const ready = await runPreFlight("speech", {
+      modelName: activeTTSModel,
       modelsData,
       onError: showError,
     });
@@ -70,19 +80,20 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
 
     try {
       await tts.doTextToSpeech(inputValue, tts.currentVoice);
-      setTTSMessageHistory(prev => [...prev, inputValue]);
-    } catch (error: any) {
-      console.error('Failed to process message:', error);
-      showError(`Failed to process message: ${error.message || 'Unknown error'}`);
+      setTTSMessageHistory((prev) => [...prev, inputValue]);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Unknown error";
+      console.error("Failed to process message:", error);
+      showError(`Failed to process message: ${msg}`);
       tts.stopAudio();
     } finally {
       reset();
-      setInputValue('');
+      setInputValue("");
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleMessageToSpeech();
     }
@@ -93,23 +104,23 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
     e.stopPropagation();
     const message = ttsMessageHistory[index];
     setEditingIndex(index);
-    if (typeof message === 'string') {
+    if (typeof message === "string") {
       setEditingValue(message);
     } else {
-      const textContent = message.find(item => item.type === 'text');
-      setEditingValue(textContent ? textContent.text : '');
+      const textContent = message.find((item) => item.type === "text");
+      setEditingValue(textContent ? textContent.text : "");
     }
   };
 
   const handleEditInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setEditingValue(e.target.value);
-    e.target.style.height = 'auto';
-    e.target.style.height = e.target.scrollHeight + 'px';
+    e.target.style.height = "auto";
+    e.target.style.height = `${e.target.scrollHeight}px`;
   };
 
   const cancelEdit = () => {
     setEditingIndex(null);
-    setEditingValue('');
+    setEditingValue("");
   };
 
   const submitAudioMessageEdit = () => {
@@ -118,14 +129,14 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
     updated[editingIndex] = editingValue;
     setTTSMessageHistory(updated);
     setEditingIndex(null);
-    setEditingValue('');
+    setEditingValue("");
   };
 
   const handleAudioEditKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       submitAudioMessageEdit();
-    } else if (e.key === 'Escape') {
+    } else if (e.key === "Escape") {
       e.preventDefault();
       cancelEdit();
     }
@@ -136,21 +147,32 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
   };
 
   const renderMessageContent = (content: MessageContent) => {
-    if (typeof content === 'string') {
+    if (typeof content === "string") {
       return <MarkdownMessage content={content} isComplete={false} />;
     }
     return (
       <div className="message-content-array">
         {content.map((item, index) => {
-          if (item.type === 'text') {
+          if (item.type === "text") {
             return <MarkdownMessage key={index} content={item.text} isComplete={false} />;
-          } else if (item.type === 'image_url') {
+          } else if (item.type === "image_url") {
             return <img key={index} src={item.image_url.url} alt="Uploaded" className="message-image" />;
           }
           return null;
         })}
       </div>
     );
+  };
+
+  const allVoiceOptions = [
+    ...voiceOptions,
+    ...(appSettings?.tts.clonedVoices || []).map((v) => v.id),
+  ];
+
+  const getVoiceLabel = (voice: string) => {
+    if (voice === "") return "Select a voice...";
+    const clone = appSettings?.tts.clonedVoices?.find((v) => v.id === voice);
+    return clone ? `Clone: ${clone.name}` : voice;
   };
 
   return (
@@ -192,7 +214,7 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
             ) : (
               <div
                 onClick={(e) => !isBusy && handleEditAudioMessage(index, e)}
-                style={{ cursor: !isBusy ? 'pointer' : 'default' }}
+                style={{ cursor: !isBusy ? "pointer" : "default" }}
               >
                 {renderMessageContent(message)}
               </div>
@@ -200,13 +222,13 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
           </div>
         ))}
 
-        {isInferring && activeModality === 'speech' && (
+        {isInferring && activeModality === "speech" && (
           <div className="model-loading-indicator">
             <span className="model-loading-text">Converting text to speech...</span>
           </div>
         )}
 
-        {isPreFlight && activeModality === 'speech' && (
+        {isPreFlight && activeModality === "speech" && (
           <div className="model-loading-indicator">
             <span className="model-loading-text">Loading tts model...</span>
           </div>
@@ -221,9 +243,9 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
             value={tts.currentVoice}
             onChange={(e) => tts.setVoice(e.target.value)}
           >
-            {voiceOptions.map((voice: string, index: number) => {
-              const label = (voice === '') ? 'Select a voice...' : voice;
-              return <option key={index} value={voice} disabled={voice === ''}>{label}</option>;
+            {allVoiceOptions.map((voice: string, index: number) => {
+              const label = getVoiceLabel(voice);
+              return <option key={index} value={voice} disabled={voice === ""}>{label}</option>;
             })}
           </select>
         </div>
@@ -241,7 +263,7 @@ const TTSPanel: React.FC<TTSPanelProps> = ({
             <div className="chat-controls-left">
               <ModelSelector disabled={isBusy} />
             </div>
-            {(tts.audioState == PLAYING) ? (
+            {tts.audioState === PLAYING ? (
               <button className="chat-stop-button" onClick={tts.stopAudio} title="Stop audio">
                 <StopIcon />
               </button>

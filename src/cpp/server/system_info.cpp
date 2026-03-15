@@ -141,6 +141,17 @@ static const std::vector<RecipeBackendDef> RECIPE_DEFS = {
         {"cpu", {"x86_64"}},
     }},
 
+    // fish-speech - prefer GPU (NVIDIA/Metal), fall back to CPU
+    {"fish-speech", "nvidia_dgpu", {"windows", "linux"}, {
+        {"nvidia_dgpu", {}},
+    }},
+    {"fish-speech", "metal", {"macos"}, {
+        {"metal", {}},
+    }},
+    {"fish-speech", "cpu", {"windows", "linux", "macos"}, {
+        {"cpu", {"x86_64"}},
+    }},
+
     // stable-diffusion.cpp - ROCm backend for AMD GPUs
     {"sd-cpp", "rocm", {"windows", "linux"}, {
         {"amd_igpu", {
@@ -663,6 +674,24 @@ json SystemInfo::build_recipes_info(const json& devices) {
                 if (!name.empty()) {
                     detected_devices.push_back({
                         "amd_dgpu",
+                        name,
+                        family,
+                        true
+                    });
+                }
+            }
+        }
+    }
+
+    // NVIDIA dGPUs
+    if (devices.contains("nvidia_dgpu") && devices["nvidia_dgpu"].is_array()) {
+        for (const auto& gpu : devices["nvidia_dgpu"]) {
+            if (gpu.value("available", false)) {
+                std::string name = gpu.value("name", "");
+                std::string family = gpu.value("family", "");
+                if (!name.empty()) {
+                    detected_devices.push_back({
+                        "nvidia_dgpu",
                         name,
                         family,
                         true

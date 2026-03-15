@@ -1269,8 +1269,33 @@
             "Qwen3-4B-Instruct-2507-GGUF",
             "SD-Turbo",
             "Whisper-Tiny",
-            "kokoro-v1"
+            "kokoro-v1",
+            "fish-speech-1.5",
+            "fish-speech-s2-pro"
         ]
+    },
+    "fish-speech-1.5": {
+        "checkpoint": "fishaudio/fish-speech-1.5",
+        "recipe": "fish-speech",
+        "suggested": true,
+        "labels": [
+            "tts",
+            "speech",
+            "clone"
+        ],
+        "size": 1.2
+    },
+    "fish-speech-s2-pro": {
+        "checkpoint": "fishaudio/s2-pro",
+        "recipe": "fish-speech",
+        "suggested": true,
+        "labels": [
+            "tts",
+            "speech",
+            "clone",
+            "emotion"
+        ],
+        "size": 8.8
     },
     "kokoro-v1": {
         "checkpoint": "mikkoph/kokoro-onnx",

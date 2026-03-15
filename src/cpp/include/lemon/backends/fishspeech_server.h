@@ -1,0 +1,53 @@
+#pragma once
+
+#include "../wrapped_server.h"
+#include "../server_capabilities.h"
+#include "backend_utils.h"
+#include <string>
+#include <filesystem>
+
+namespace lemon {
+namespace backends {
+
+class FishSpeechServer : public WrappedServer, public ITextToSpeechServer {
+public:
+#ifndef LEMONADE_TRAY
+    static InstallParams get_install_params(const std::string& backend, const std::string& version);
+#endif
+
+    inline static const BackendSpec SPEC = BackendSpec(
+            "fish-speech",
+    #ifdef _WIN32
+            "fish-speech.exe"
+    #else
+            "fish-speech"
+    #endif
+#ifndef LEMONADE_TRAY
+        , get_install_params
+#endif
+    );
+
+    explicit FishSpeechServer(const std::string& log_level,
+                              ModelManager* model_manager,
+                              BackendManager* backend_manager);
+
+    ~FishSpeechServer() override;
+
+    void load(const std::string& model_name,
+             const ModelInfo& model_info,
+             const RecipeOptions& options,
+             bool do_not_upgrade) override;
+
+    void unload() override;
+
+    // ICompletionServer implementation (not supported - return errors)
+    json chat_completion(const json& request) override;
+    json completion(const json& request) override;
+    json responses(const json& request) override;
+
+    // ITextToSpeechServer implementation
+    void audio_speech(const json& request, httplib::DataSink& sink) override;
+};
+
+} // namespace backends
+} // namespace lemon

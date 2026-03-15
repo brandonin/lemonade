@@ -104,6 +104,8 @@ inline DeviceType get_device_type_from_recipe(const std::string& recipe) {
         return DEVICE_CPU;  // stable-diffusion.cpp uses CPU (AVX2) by default
     } else if (recipe == "kokoro") {
         return DEVICE_CPU;  // Kokoros runs on CPU
+    } else if (recipe == "fish-speech") {
+        return DEVICE_GPU;  // Prefer GPU for Fish-Speech
     } else if (recipe == "experience") {
         return DEVICE_NONE;  // Experience recipes orchestrate multiple component models
     }
